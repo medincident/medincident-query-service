@@ -1,0 +1,74 @@
+//go:build integration
+
+package integration_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+
+	"github.com/medincident/medincident-query-service/internal/model"
+)
+
+func TestEmployeeHired_CreatesRowAndCounters(t *testing.T) {
+	ctx := context.Background()
+	resetDB(t)
+
+	orgID := uuid.New()
+	deptID := uuid.New()
+	empID := uuid.New()
+	occurredAt := time.Now().UTC().Truncate(time.Second)
+
+	ev := buildEmployeeHired(orgID, deptID, "zitadel-user-1", "nurse")
+	wire := marshalMedincidentEnvelope(t, employeeAggregate, empID.String(), occurredAt, ev)
+	require.NoError(t, handler.HandleMedincident(ctx,
+		newTestMsg(t, "medincident.event.employee.v1.hired", wire, 7)))
+
+	var got model.Employee
+	require.NoError(t, testDB.Where("id = ?", empID).First(&got).Error)
+	require.Equal(t, orgID, got.OrganizationID)
+	require.Equal(t, deptID, got.DepartmentID)
+	require.Nil(t, got.ClinicID, "clinic_id must be null until back-fill")
+	require.Equal(t, int64(7), got.EventSequence)
+
+	var oc model.OrganizationCounters
+	require.NoError(t, testDB.Where("organization_id = ?", orgID).First(&oc).Error)
+	require.Equal(t, 1, oc.EmployeesTotal)
+
+	var dc model.DepartmentCounters
+	require.NoError(t, testDB.Where("department_id = ?", deptID).First(&dc).Error)
+	require.Equal(t, 1, dc.EmployeesTotal)
+
+	var cc int64
+	require.NoError(t, testDB.Model(&model.ClinicCounters{}).Count(&cc).Error)
+	require.Equal(t, int64(0), cc)
+
+	var card model.EmployeeCard
+	require.NoError(t, testDB.Where("employee_id = ?", empID).First(&card).Error)
+	require.Equal(t, "zitadel-user-1", card.ZitadelUserID)
+	require.Equal(t, orgID, card.OrganizationID)
+}
+
+func TestEmployeeHired_RedeliveryIsIdempotent(t *testing.T) {
+	ctx := context.Background()
+	resetDB(t)
+
+	orgID := uuid.New()
+	deptID := uuid.New()
+	empID := uuid.New()
+	occurredAt := time.Now().UTC().Truncate(time.Second)
+	ev := buildEmployeeHired(orgID, deptID, "zitadel-user-1", "nurse")
+	wire := marshalMedincidentEnvelope(t, employeeAggregate, empID.String(), occurredAt, ev)
+
+	for i := 0; i < 3; i++ {
+		require.NoError(t, handler.HandleMedincident(ctx,
+			newTestMsg(t, "medincident.event.employee.v1.hired", wire, 7)))
+	}
+
+	var oc model.OrganizationCounters
+	require.NoError(t, testDB.Where("organization_id = ?", orgID).First(&oc).Error)
+	require.Equal(t, 1, oc.EmployeesTotal, "redelivery must not double-count")
+}

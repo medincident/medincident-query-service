@@ -21,6 +21,7 @@ import (
 	gormlogger "gorm.io/gorm/logger"
 
 	"github.com/medincident/medincident-query-service/internal/consumer"
+	employeeproj "github.com/medincident/medincident-query-service/internal/projector/employee"
 	identityproj "github.com/medincident/medincident-query-service/internal/projector/identity"
 	orgproj "github.com/medincident/medincident-query-service/internal/projector/orgstructure"
 	identityread "github.com/medincident/medincident-query-service/internal/reader/identity"
@@ -137,8 +138,9 @@ func TestMain(m *testing.M) {
 
 	// Wire projectors, readers, handler.
 	orgProjector := orgproj.NewProjector(testDB, &testLogger)
+	employeeProjector := employeeproj.NewProjector(testDB, &testLogger)
 	identProjector := identityproj.NewProjector(testDB, &testLogger)
-	handler = consumer.NewHandler(orgProjector, identProjector, &testLogger)
+	handler = consumer.NewHandler(orgProjector, employeeProjector, identProjector, &testLogger)
 
 	orgReader = orgread.NewOrganizationReader(testDB, &testLogger)
 	clinReader = orgread.NewClinicReader(testDB, &testLogger)
@@ -186,6 +188,12 @@ func resetDB(t *testing.T) {
 		t.Fatalf("get raw db: %v", err)
 	}
 	truncate := []string{
+		`TRUNCATE TABLE projections.employee_cards CASCADE`,
+		`TRUNCATE TABLE projections.employee_vacations CASCADE`,
+		`TRUNCATE TABLE projections.employees CASCADE`,
+		`TRUNCATE TABLE projections.department_counters CASCADE`,
+		`TRUNCATE TABLE projections.clinic_counters CASCADE`,
+		`TRUNCATE TABLE projections.organization_counters CASCADE`,
 		`TRUNCATE TABLE projections.departments CASCADE`,
 		`TRUNCATE TABLE projections.clinics CASCADE`,
 		`TRUNCATE TABLE projections.organizations CASCADE`,

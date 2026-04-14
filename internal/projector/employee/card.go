@@ -18,7 +18,7 @@ import (
 // projections.organizations / clinics / departments / users; missing
 // rows leave the columns null, which subsequent rename/user-profile
 // handlers back-fill lazily.
-func upsertCardOnHire(ctx context.Context, tx *gorm.DB, e model.Employee, now time.Time) error {
+func upsertCardOnHire(ctx context.Context, tx *gorm.DB, e *model.Employee, now time.Time) error {
 	card := model.EmployeeCard{
 		EmployeeID:     e.ID,
 		ZitadelUserID:  e.ZitadelUserID,
@@ -96,8 +96,7 @@ func cardMarkTerminated(ctx context.Context, tx *gorm.DB, empID uuid.UUID, now t
 // lookupUserName loads the first/last/display/email columns from the
 // existing Zitadel users projection. Returns zero-valued null.Strings
 // when the row is absent or the query fails.
-func lookupUserName(ctx context.Context, tx *gorm.DB, zitadelID string) (null.String, null.String, null.String, null.String) {
-	var first, last, display, email null.String
+func lookupUserName(ctx context.Context, tx *gorm.DB, zitadelID string) (first, last, display, email null.String) {
 	_ = tx.WithContext(ctx).
 		Raw("SELECT first_name, last_name, display_name, email FROM projections.users WHERE id = ?", zitadelID).
 		Row().Scan(&first, &last, &display, &email)

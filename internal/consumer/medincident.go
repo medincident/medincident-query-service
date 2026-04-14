@@ -8,6 +8,7 @@ import (
 
 	clinicv1 "github.com/medincident/medincident-query-service/gen/medincident/event/clinic/v1"
 	departmentv1 "github.com/medincident/medincident-query-service/gen/medincident/event/department/v1"
+	employeev1 "github.com/medincident/medincident-query-service/gen/medincident/event/employee/v1"
 	organizationv1 "github.com/medincident/medincident-query-service/gen/medincident/event/organization/v1"
 	medincidentv1 "github.com/medincident/medincident-query-service/gen/medincident/event/v1"
 )
@@ -19,6 +20,7 @@ const (
 	AggregateTypeOrganization = "organization"
 	AggregateTypeClinic       = "clinic"
 	AggregateTypeDepartment   = "department"
+	AggregateTypeEmployee     = "employee"
 )
 
 func (h *Handler) dispatchMedincident(
@@ -52,6 +54,8 @@ func (h *Handler) dispatchMedincident(
 		return h.dispatchClinicEvent(ctx, env.GetAggregateId(), occurredAt, msg, seq)
 	case AggregateTypeDepartment:
 		return h.dispatchDepartmentEvent(ctx, env.GetAggregateId(), occurredAt, msg, seq)
+	case AggregateTypeEmployee:
+		return h.dispatchEmployeeEvent(ctx, env.GetAggregateId(), occurredAt, msg, seq)
 	default:
 		h.logger.Warn().
 			Str("aggregate_type", env.GetAggregateType()).
@@ -106,6 +110,25 @@ func (h *Handler) dispatchClinicEvent(
 			Str("aggregate_type", AggregateTypeClinic).
 			Str("aggregate_id", aggregateID).
 			Msgf("unknown clinic event payload %T; skipping", msg)
+		return nil
+	}
+}
+
+func (h *Handler) dispatchEmployeeEvent(
+	ctx context.Context,
+	aggregateID string,
+	occurredAt time.Time,
+	msg any,
+	seq uint64,
+) error {
+	switch ev := msg.(type) {
+	case *employeev1.EmployeeHired:
+		return h.employee.ApplyEmployeeHired(ctx, aggregateID, occurredAt, seq, ev)
+	default:
+		h.logger.Warn().
+			Str("aggregate_type", AggregateTypeEmployee).
+			Str("aggregate_id", aggregateID).
+			Msgf("unknown employee event payload %T; skipping", msg)
 		return nil
 	}
 }

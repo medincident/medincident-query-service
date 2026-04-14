@@ -17,6 +17,7 @@ import (
 
 	medincidentv1 "github.com/medincident/medincident-query-service/gen/medincident/event/v1"
 	zitadelv1 "github.com/medincident/medincident-query-service/gen/zitadel/events/v1"
+	"github.com/medincident/medincident-query-service/internal/projector/employee"
 	"github.com/medincident/medincident-query-service/internal/projector/identity"
 	"github.com/medincident/medincident-query-service/internal/projector/orgstructure"
 )
@@ -29,22 +30,24 @@ const (
 	ErrCodeUnknownEventType        = "unknown_event_type"
 )
 
-// Handler owns both projectors and the logger; the NATS runtime calls
+// Handler owns every projector and the logger; the NATS runtime calls
 // HandleMedincident or HandleZitadel depending on which stream the
 // message was pulled from.
 type Handler struct {
-	org    *orgstructure.Projector
-	ident  *identity.Projector
-	logger *zerolog.Logger
+	org      *orgstructure.Projector
+	employee *employee.Projector
+	ident    *identity.Projector
+	logger   *zerolog.Logger
 }
 
 // NewHandler builds a Handler from existing projector instances.
 func NewHandler(
 	org *orgstructure.Projector,
+	emp *employee.Projector,
 	ident *identity.Projector,
 	logger *zerolog.Logger,
 ) *Handler {
-	return &Handler{org: org, ident: ident, logger: logger}
+	return &Handler{org: org, employee: emp, ident: ident, logger: logger}
 }
 
 // HandleMedincident decodes a medincident.event.v1.Envelope wire

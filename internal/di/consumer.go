@@ -7,12 +7,17 @@ import (
 
 	"github.com/medincident/medincident-query-service/internal/config"
 	"github.com/medincident/medincident-query-service/internal/consumer"
+	"github.com/medincident/medincident-query-service/internal/projector/employee"
 	"github.com/medincident/medincident-query-service/internal/projector/identity"
 	"github.com/medincident/medincident-query-service/internal/projector/orgstructure"
 )
 
 func provideConsumerHandler(injector do.Injector) (*consumer.Handler, error) {
 	org, err := do.Invoke[*orgstructure.Projector](injector)
+	if err != nil {
+		return nil, err
+	}
+	emp, err := do.Invoke[*employee.Projector](injector)
 	if err != nil {
 		return nil, err
 	}
@@ -24,7 +29,7 @@ func provideConsumerHandler(injector do.Injector) (*consumer.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return consumer.NewHandler(org, ident, logger), nil
+	return consumer.NewHandler(org, emp, ident, logger), nil
 }
 
 // provideConsumerRuntime wires the JetStream consumer runtime. The

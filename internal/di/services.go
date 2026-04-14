@@ -5,6 +5,7 @@ import (
 	"github.com/samber/do/v2"
 	"gorm.io/gorm"
 
+	employeeproj "github.com/medincident/medincident-query-service/internal/projector/employee"
 	identityproj "github.com/medincident/medincident-query-service/internal/projector/identity"
 	orgproj "github.com/medincident/medincident-query-service/internal/projector/orgstructure"
 	identityread "github.com/medincident/medincident-query-service/internal/reader/identity"
@@ -21,6 +22,18 @@ func provideOrgStructureProjector(injector do.Injector) (*orgproj.Projector, err
 		return nil, err
 	}
 	return orgproj.NewProjector(db, logger), nil
+}
+
+func provideEmployeeProjector(injector do.Injector) (*employeeproj.Projector, error) {
+	db, err := do.Invoke[*gorm.DB](injector)
+	if err != nil {
+		return nil, err
+	}
+	logger, err := do.Invoke[*zerolog.Logger](injector)
+	if err != nil {
+		return nil, err
+	}
+	return employeeproj.NewProjector(db, logger), nil
 }
 
 func provideIdentityProjector(injector do.Injector) (*identityproj.Projector, error) {

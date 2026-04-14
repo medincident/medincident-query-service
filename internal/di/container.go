@@ -38,6 +38,7 @@ func NewContainer(cfg *config.Config) (do.Injector, error) {
 
 	// Projectors (write-side of the read model)
 	do.Provide(injector, provideOrgStructureProjector)
+	do.Provide(injector, provideEmployeeProjector)
 	do.Provide(injector, provideIdentityProjector)
 
 	// Readers (public query API, called by whichever transport is wired later)
