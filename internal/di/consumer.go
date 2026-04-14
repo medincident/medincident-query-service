@@ -11,9 +11,7 @@ import (
 	"github.com/medincident/medincident-query-service/internal/projector/orgstructure"
 )
 
-// ProvideConsumerHandler wires the event-dispatch handler used by the
-// runtime and by integration tests.
-func ProvideConsumerHandler(injector do.Injector) (*consumer.Handler, error) {
+func provideConsumerHandler(injector do.Injector) (*consumer.Handler, error) {
 	org, err := do.Invoke[*orgstructure.Projector](injector)
 	if err != nil {
 		return nil, err
@@ -29,10 +27,10 @@ func ProvideConsumerHandler(injector do.Injector) (*consumer.Handler, error) {
 	return consumer.NewHandler(org, ident, logger), nil
 }
 
-// ProvideConsumerRuntime wires the JetStream consumer runtime. The
-// returned Runtime implements the samber/do Shutdowner protocol, so
-// ShutdownWithContext takes care of stopping the workers.
-func ProvideConsumerRuntime(injector do.Injector) (*consumer.Runtime, error) {
+// provideConsumerRuntime wires the JetStream consumer runtime. The
+// returned Runtime implements the samber/do Shutdowner protocol
+// directly, so no separate wrapper is needed.
+func provideConsumerRuntime(injector do.Injector) (*consumer.Runtime, error) {
 	js, err := do.Invoke[jetstream.JetStream](injector)
 	if err != nil {
 		return nil, err

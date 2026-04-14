@@ -2,9 +2,13 @@
 //
 // The container is built once from a loaded *config.Config. Providers
 // are lifecycle-aware: anything that holds external resources (gorm
-// pool, NATS connection, consumer runtime) implements the do
-// Shutdowner protocol so injector.ShutdownWithContext cleans up on
-// exit.
+// pool, NATS connection, consumer runtime) is held by a private
+// wrapper that implements the do Shutdowner protocol. Consumers depend
+// on the real type (e.g. *gorm.DB, *nats.Conn), not the wrapper.
+//
+// Provider functions are all unexported — NewContainer is the only
+// public entry point. Consumers resolve dependencies via do.Invoke on
+// the returned injector, keyed by the real type.
 package di
 
 import (
@@ -20,32 +24,32 @@ func NewContainer(cfg *config.Config) (do.Injector, error) {
 	do.ProvideValue(injector, cfg)
 
 	// Logging
-	do.Provide(injector, ProvideLoggerWrapper)
-	do.Provide(injector, ProvideZerolog)
+	do.Provide(injector, provideLoggerWrapper)
+	do.Provide(injector, provideZerolog)
 
 	// Persistence
-	do.Provide(injector, ProvidePostgresDB)
-	do.Provide(injector, ProvideGormDB)
+	do.Provide(injector, providePostgresDBWrapper)
+	do.Provide(injector, provideGormDB)
 
 	// NATS
-	do.Provide(injector, ProvideNatsConnWrapper)
-	do.Provide(injector, ProvideNatsConn)
-	do.Provide(injector, ProvideJetStream)
+	do.Provide(injector, provideNatsConnWrapper)
+	do.Provide(injector, provideNatsConn)
+	do.Provide(injector, provideJetStream)
 
 	// Projectors (write-side of the read model)
-	do.Provide(injector, ProvideOrgStructureProjector)
-	do.Provide(injector, ProvideIdentityProjector)
+	do.Provide(injector, provideOrgStructureProjector)
+	do.Provide(injector, provideIdentityProjector)
 
 	// Readers (public query API, called by whichever transport is wired later)
-	do.Provide(injector, ProvideOrganizationReader)
-	do.Provide(injector, ProvideClinicReader)
-	do.Provide(injector, ProvideDepartmentReader)
-	do.Provide(injector, ProvideUserReader)
-	do.Provide(injector, ProvideSessionReader)
+	do.Provide(injector, provideOrganizationReader)
+	do.Provide(injector, provideClinicReader)
+	do.Provide(injector, provideDepartmentReader)
+	do.Provide(injector, provideUserReader)
+	do.Provide(injector, provideSessionReader)
 
 	// Consumer runtime
-	do.Provide(injector, ProvideConsumerHandler)
-	do.Provide(injector, ProvideConsumerRuntime)
+	do.Provide(injector, provideConsumerHandler)
+	do.Provide(injector, provideConsumerRuntime)
 
 	return injector, nil
 }

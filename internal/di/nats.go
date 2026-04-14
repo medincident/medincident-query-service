@@ -25,8 +25,7 @@ func (w *natsConnWrapper) Shutdown(_ context.Context) error {
 	return w.conn.Drain()
 }
 
-// ProvideNatsConnWrapper is a samber/do provider for *natsConnWrapper.
-func ProvideNatsConnWrapper(injector do.Injector) (*natsConnWrapper, error) {
+func provideNatsConnWrapper(injector do.Injector) (*natsConnWrapper, error) {
 	cfg, err := do.Invoke[*config.Config](injector)
 	if err != nil {
 		return nil, err
@@ -54,8 +53,7 @@ func ProvideNatsConnWrapper(injector do.Injector) (*natsConnWrapper, error) {
 	return &natsConnWrapper{conn: nc}, nil
 }
 
-// ProvideNatsConn unwraps *nats.Conn for consumers.
-func ProvideNatsConn(injector do.Injector) (*nats.Conn, error) {
+func provideNatsConn(injector do.Injector) (*nats.Conn, error) {
 	w, err := do.Invoke[*natsConnWrapper](injector)
 	if err != nil {
 		return nil, err
@@ -63,8 +61,7 @@ func ProvideNatsConn(injector do.Injector) (*nats.Conn, error) {
 	return w.conn, nil
 }
 
-// ProvideJetStream builds a JetStream context from the shared connection.
-func ProvideJetStream(injector do.Injector) (jetstream.JetStream, error) {
+func provideJetStream(injector do.Injector) (jetstream.JetStream, error) {
 	nc, err := do.Invoke[*nats.Conn](injector)
 	if err != nil {
 		return nil, err
