@@ -5,13 +5,14 @@ version: v2
 # medincident-proto monorepo in a single buf generate run.
 inputs:
   - git_repo: https://github.com/medincident/medincident-proto.git
-    branch: feat/medincident-v1-restructure
+    branch: feat/openapi-grpc-gateway-codegen
     subdir: api/proto
     paths:
       - medincident/event/v1
       - medincident/event/organization/v1
       - medincident/event/clinic/v1
       - medincident/event/department/v1
+      - medincident/event/employee/v1
       - zitadel/events/v1
       - zitadel/users/v1
       - zitadel/sessions/v1
@@ -29,6 +30,7 @@ plugins:
       - Mmedincident/event/organization/v1/events.proto=github.com/medincident/medincident-query-service/gen/medincident/event/organization/v1
       - Mmedincident/event/clinic/v1/events.proto=github.com/medincident/medincident-query-service/gen/medincident/event/clinic/v1
       - Mmedincident/event/department/v1/events.proto=github.com/medincident/medincident-query-service/gen/medincident/event/department/v1
+      - Mmedincident/event/employee/v1/events.proto=github.com/medincident/medincident-query-service/gen/medincident/event/employee/v1
       - Mzitadel/events/v1/envelope.proto=github.com/medincident/medincident-query-service/gen/zitadel/events/v1
       - Mzitadel/users/v1/types.proto=github.com/medincident/medincident-query-service/gen/zitadel/users/v1
       - Mzitadel/users/v1/events.proto=github.com/medincident/medincident-query-service/gen/zitadel/users/v1
