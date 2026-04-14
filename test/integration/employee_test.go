@@ -134,3 +134,39 @@ func TestEmployeeDepartmentChanged_MovesCounters(t *testing.T) {
 	require.NoError(t, testDB.Where("department_id = ?", newDept).First(&newDeptCounter).Error)
 	require.Equal(t, 1, newDeptCounter.EmployeesTotal)
 }
+
+func TestEmployeeTerminated_SoftDeletesAndDecrements(t *testing.T) {
+	ctx := context.Background()
+	resetDB(t)
+
+	orgID := uuid.New()
+	deptID := uuid.New()
+	empID := uuid.New()
+	require.NoError(t, handler.HandleMedincident(ctx,
+		newTestMsg(t, "medincident.event.employee.v1.hired",
+			marshalMedincidentEnvelope(t, employeeAggregate, empID.String(), time.Now().UTC(),
+				buildEmployeeHired(orgID, deptID, "u1", "nurse")),
+			30)))
+
+	require.NoError(t, handler.HandleMedincident(ctx,
+		newTestMsg(t, "medincident.event.employee.v1.terminated",
+			marshalMedincidentEnvelope(t, employeeAggregate, empID.String(), time.Now().UTC(),
+				&employeev1.EmployeeTerminated{}),
+			31)))
+
+	var emp model.Employee
+	require.NoError(t, testDB.Where("id = ?", empID).First(&emp).Error)
+	require.True(t, emp.TerminatedAt.Valid)
+
+	var oc model.OrganizationCounters
+	require.NoError(t, testDB.Where("organization_id = ?", orgID).First(&oc).Error)
+	require.Equal(t, 0, oc.EmployeesTotal)
+
+	var dc model.DepartmentCounters
+	require.NoError(t, testDB.Where("department_id = ?", deptID).First(&dc).Error)
+	require.Equal(t, 0, dc.EmployeesTotal)
+
+	var card model.EmployeeCard
+	require.NoError(t, testDB.Where("employee_id = ?", empID).First(&card).Error)
+	require.True(t, card.TerminatedAt.Valid)
+}

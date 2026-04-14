@@ -128,6 +128,8 @@ func (h *Handler) dispatchEmployeeEvent(
 		return h.employee.ApplyEmployeePositionChanged(ctx, aggregateID, occurredAt, seq, ev)
 	case *employeev1.EmployeeDepartmentChanged:
 		return h.employee.ApplyEmployeeDepartmentChanged(ctx, aggregateID, occurredAt, seq, ev)
+	case *employeev1.EmployeeTerminated:
+		return h.employee.ApplyEmployeeTerminated(ctx, aggregateID, occurredAt, seq, ev)
 	default:
 		h.logger.Warn().
 			Str("aggregate_type", AggregateTypeEmployee).

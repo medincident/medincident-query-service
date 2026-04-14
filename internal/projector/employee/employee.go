@@ -216,6 +216,67 @@ func (p *Projector) ApplyEmployeeDepartmentChanged(
 	})
 }
 
+// ApplyEmployeeTerminated soft-deletes the employee (terminated_at set)
+// and decrements the org/clinic/dept employee counters. Any active
+// vacation for the employee is handled by its own VacationEnded event
+// that the command service emits alongside the termination event.
+func (p *Projector) ApplyEmployeeTerminated(
+	ctx context.Context,
+	aggregateID string,
+	occurredAt time.Time,
+	seq uint64,
+	_ *employeev1.EmployeeTerminated,
+) error {
+	empID, err := uuid.Parse(aggregateID)
+	if err != nil {
+		return oops.In("projector.employee.employee").
+			Code(ErrCodeEmployeeAggregateIDInvalid).
+			With("aggregate_id", aggregateID).
+			Wrap(err)
+	}
+	now := occurredAt.UTC()
+	return p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var pre model.Employee
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ?", empID).First(&pre).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil
+			}
+			return oops.In("projector.employee.employee").
+				Code(ErrCodeEmployeeProjectionFailed).
+				With("employee_id", empID).
+				Wrap(err)
+		}
+		if !shouldApply(pre.EventSequence, seq) || pre.TerminatedAt.Valid {
+			return nil
+		}
+		if err := tx.Model(&model.Employee{}).
+			Where("id = ? AND event_sequence < ?", empID, int64(seq)). //nolint:gosec // JetStream stream sequence fits in int64
+			Updates(map[string]any{
+				"terminated_at":  now,
+				"event_sequence": int64(seq), //nolint:gosec // JetStream stream sequence fits in int64
+				"updated_at":     now,
+			}).Error; err != nil {
+			return oops.In("projector.employee.employee").
+				Code(ErrCodeEmployeeProjectionFailed).
+				With("employee_id", empID).
+				Wrap(err)
+		}
+		if err := addOrgEmployees(ctx, tx, pre.OrganizationID, -1, now); err != nil {
+			return err
+		}
+		if pre.ClinicID != nil {
+			if err := addClinicEmployees(ctx, tx, *pre.ClinicID, pre.OrganizationID, -1, now); err != nil {
+				return err
+			}
+		}
+		if err := addDepartmentEmployees(ctx, tx, pre.DepartmentID, pre.ClinicID, pre.OrganizationID, -1, now); err != nil {
+			return err
+		}
+		return cardMarkTerminated(ctx, tx, empID, now)
+	})
+}
+
 // lookupClinicID queries the existing orgstructure projection for the
 // clinic of the given department. Returns nil when the department row
 // has not been projected yet (out-of-order event) or the column is
