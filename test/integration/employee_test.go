@@ -101,3 +101,36 @@ func TestEmployeePositionChanged_UpdatesPosition(t *testing.T) {
 	require.NoError(t, testDB.Where("employee_id = ?", empID).First(&card).Error)
 	require.Equal(t, "senior nurse", card.Position.String)
 }
+
+func TestEmployeeDepartmentChanged_MovesCounters(t *testing.T) {
+	ctx := context.Background()
+	resetDB(t)
+
+	orgID := uuid.New()
+	oldDept := uuid.New()
+	newDept := uuid.New()
+	empID := uuid.New()
+
+	require.NoError(t, handler.HandleMedincident(ctx,
+		newTestMsg(t, "medincident.event.employee.v1.hired",
+			marshalMedincidentEnvelope(t, employeeAggregate, empID.String(), time.Now().UTC(),
+				buildEmployeeHired(orgID, oldDept, "u1", "nurse")),
+			20)))
+
+	require.NoError(t, handler.HandleMedincident(ctx,
+		newTestMsg(t, "medincident.event.employee.v1.department_changed",
+			marshalMedincidentEnvelope(t, employeeAggregate, empID.String(), time.Now().UTC(),
+				&employeev1.EmployeeDepartmentChanged{DepartmentId: newDept.String()}),
+			21)))
+
+	var emp model.Employee
+	require.NoError(t, testDB.Where("id = ?", empID).First(&emp).Error)
+	require.Equal(t, newDept, emp.DepartmentID)
+	require.Equal(t, int64(21), emp.EventSequence)
+
+	var oldDeptCounter, newDeptCounter model.DepartmentCounters
+	require.NoError(t, testDB.Where("department_id = ?", oldDept).First(&oldDeptCounter).Error)
+	require.Equal(t, 0, oldDeptCounter.EmployeesTotal)
+	require.NoError(t, testDB.Where("department_id = ?", newDept).First(&newDeptCounter).Error)
+	require.Equal(t, 1, newDeptCounter.EmployeesTotal)
+}

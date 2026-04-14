@@ -2,6 +2,7 @@ package employee
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -124,6 +125,94 @@ func (p *Projector) ApplyEmployeePositionChanged(
 			return nil
 		}
 		return cardUpdatePosition(ctx, tx, empID, ev.Position, occurredAt.UTC())
+	})
+}
+
+// ApplyEmployeeDepartmentChanged moves the employee between
+// departments (and possibly clinics). Counter deltas move with the
+// employee. When the new department's clinic is unknown, the new-side
+// clinic delta is deferred and back-filled by DepartmentCreated later.
+func (p *Projector) ApplyEmployeeDepartmentChanged(
+	ctx context.Context,
+	aggregateID string,
+	occurredAt time.Time,
+	seq uint64,
+	ev *employeev1.EmployeeDepartmentChanged,
+) error {
+	empID, err := uuid.Parse(aggregateID)
+	if err != nil {
+		return oops.In("projector.employee.employee").
+			Code(ErrCodeEmployeeAggregateIDInvalid).
+			With("aggregate_id", aggregateID).
+			Wrap(err)
+	}
+	newDeptID, err := uuid.Parse(ev.GetDepartmentId())
+	if err != nil {
+		return oops.In("projector.employee.employee").
+			Code(ErrCodeEmployeeProjectionFailed).
+			With("employee_id", empID).
+			Wrap(err)
+	}
+
+	return p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var pre model.Employee
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ?", empID).
+			First(&pre).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				p.logger.Debug().Str("employee_id", empID.String()).
+					Msg("department_changed: employee row missing, skipping")
+				return nil
+			}
+			return oops.In("projector.employee.employee").
+				Code(ErrCodeEmployeeProjectionFailed).
+				With("employee_id", empID).
+				Wrap(err)
+		}
+		if !shouldApply(pre.EventSequence, seq) {
+			return nil
+		}
+
+		newClinic := lookupClinicID(ctx, tx, newDeptID)
+		now := occurredAt.UTC()
+
+		res := tx.Model(&model.Employee{}).
+			Where("id = ? AND event_sequence < ?", empID, int64(seq)). //nolint:gosec // JetStream stream sequence fits in int64
+			Updates(map[string]any{
+				"department_id":  newDeptID,
+				"clinic_id":      newClinic,
+				"event_sequence": int64(seq), //nolint:gosec // JetStream stream sequence fits in int64
+				"updated_at":     now,
+			})
+		if res.Error != nil {
+			return oops.In("projector.employee.employee").
+				Code(ErrCodeEmployeeProjectionFailed).
+				With("employee_id", empID).
+				Wrap(res.Error)
+		}
+		if res.RowsAffected == 0 {
+			return nil
+		}
+
+		if pre.ClinicID != nil {
+			if err := addClinicEmployees(ctx, tx, *pre.ClinicID, pre.OrganizationID, -1, now); err != nil {
+				return err
+			}
+		}
+		if err := addDepartmentEmployees(ctx, tx, pre.DepartmentID, pre.ClinicID, pre.OrganizationID, -1, now); err != nil {
+			return err
+		}
+
+		if newClinic != nil {
+			if err := addClinicEmployees(ctx, tx, *newClinic, pre.OrganizationID, +1, now); err != nil {
+				return err
+			}
+		}
+		if err := addDepartmentEmployees(ctx, tx, newDeptID, newClinic, pre.OrganizationID, +1, now); err != nil {
+			return err
+		}
+
+		return cardUpdateDepartment(ctx, tx, empID, newDeptID, newClinic, now)
 	})
 }
 
