@@ -21,6 +21,7 @@ import (
 	gormlogger "gorm.io/gorm/logger"
 
 	"github.com/medincident/medincident-query-service/internal/consumer"
+	"github.com/medincident/medincident-query-service/internal/drift"
 	employeeproj "github.com/medincident/medincident-query-service/internal/projector/employee"
 	identityproj "github.com/medincident/medincident-query-service/internal/projector/identity"
 	orgproj "github.com/medincident/medincident-query-service/internal/projector/orgstructure"
@@ -49,6 +50,8 @@ var (
 	statsReader *statsread.Reader
 
 	directoryReader *directoryread.EmployeeReader
+
+	driftDetector *drift.Detector
 )
 
 func TestMain(m *testing.M) {
@@ -155,6 +158,7 @@ func TestMain(m *testing.M) {
 	sessionReader = identityread.NewSessionReader(testDB, &testLogger)
 	statsReader = statsread.NewReader(testDB, &testLogger)
 	directoryReader = directoryread.NewEmployeeReader(testDB, &testLogger)
+	driftDetector = drift.NewDetector(testDB, &testLogger)
 
 	os.Exit(m.Run())
 }

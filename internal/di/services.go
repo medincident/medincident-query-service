@@ -5,6 +5,7 @@ import (
 	"github.com/samber/do/v2"
 	"gorm.io/gorm"
 
+	"github.com/medincident/medincident-query-service/internal/drift"
 	employeeproj "github.com/medincident/medincident-query-service/internal/projector/employee"
 	identityproj "github.com/medincident/medincident-query-service/internal/projector/identity"
 	orgproj "github.com/medincident/medincident-query-service/internal/projector/orgstructure"
@@ -132,4 +133,16 @@ func provideEmployeeDirectoryReader(injector do.Injector) (*directoryread.Employ
 		return nil, err
 	}
 	return directoryread.NewEmployeeReader(db, logger), nil
+}
+
+func provideDriftDetector(injector do.Injector) (*drift.Detector, error) {
+	db, err := do.Invoke[*gorm.DB](injector)
+	if err != nil {
+		return nil, err
+	}
+	logger, err := do.Invoke[*zerolog.Logger](injector)
+	if err != nil {
+		return nil, err
+	}
+	return drift.NewDetector(db, logger), nil
 }
