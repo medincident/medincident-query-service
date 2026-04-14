@@ -82,3 +82,36 @@ func TestEmployeeHired_BeforeDepartmentCreated_BackfillsClinic(t *testing.T) {
 	require.NotNil(t, card.ClinicID)
 	require.Equal(t, clinicID, *card.ClinicID)
 }
+
+// TestClinicCreated_IncrementsOrgCounter asserts that publishing a
+// ClinicCreated after OrganizationCreated ticks organization_counters.clinics_total.
+func TestClinicCreated_IncrementsOrgCounter(t *testing.T) {
+	ctx := context.Background()
+	resetDB(t)
+
+	orgID := uuid.New()
+	clinicID := uuid.New()
+
+	require.NoError(t, handler.HandleMedincident(ctx,
+		newTestMsg(t, "medincident.event.organization.v1.created",
+			marshalMedincidentEnvelope(t, "organization", orgID.String(), time.Now().UTC(),
+				&organizationv1.OrganizationCreated{
+					Name:         "org",
+					LegalAddress: &organizationv1.Address{Text: "addr"},
+				}),
+			800)))
+
+	require.NoError(t, handler.HandleMedincident(ctx,
+		newTestMsg(t, "medincident.event.clinic.v1.created",
+			marshalMedincidentEnvelope(t, "clinic", clinicID.String(), time.Now().UTC(),
+				&clinicv1.ClinicCreated{
+					OrganizationId:  orgID.String(),
+					Name:            "c",
+					PhysicalAddress: &clinicv1.Address{Text: "addr"},
+				}),
+			801)))
+
+	var oc model.OrganizationCounters
+	require.NoError(t, testDB.Where("organization_id = ?", orgID).First(&oc).Error)
+	require.Equal(t, 1, oc.ClinicsTotal)
+}

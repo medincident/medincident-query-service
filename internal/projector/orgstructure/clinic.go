@@ -6,6 +6,7 @@ import (
 
 	"github.com/guregu/null/v6"
 	"github.com/samber/oops"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
 	clinicv1 "github.com/medincident/medincident-query-service/gen/medincident/event/clinic/v1"
@@ -49,17 +50,40 @@ func (p *Projector) ApplyClinicCreated(
 		CreatedAt: occurredAt.UTC(),
 		UpdatedAt: occurredAt.UTC(),
 	}
+	now := occurredAt.UTC()
 
-	res := p.db.WithContext(ctx).
-		Clauses(clause.OnConflict{DoNothing: true}).
-		Create(&row)
-	if res.Error != nil {
-		return oops.In("projector.orgstructure.clinic").
-			Code(ErrCodeClinicProjectionFailed).
-			With("clinic_id", id).
-			Wrap(res.Error)
-	}
-	return nil
+	return p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error; err != nil {
+			return oops.In("projector.orgstructure.clinic").
+				Code(ErrCodeClinicProjectionFailed).
+				With("clinic_id", id).
+				Wrap(err)
+		}
+		if err := tx.Exec(`
+INSERT INTO projections.clinic_counters
+    (clinic_id, organization_id, employees_total, departments_total, updated_at)
+VALUES (?, ?, 0, 0, ?)
+ON CONFLICT (clinic_id) DO NOTHING`,
+			id, orgID, now).Error; err != nil {
+			return oops.In("projector.orgstructure.clinic").
+				Code(ErrCodeClinicProjectionFailed).
+				With("clinic_id", id).
+				Wrap(err)
+		}
+		if err := tx.Exec(`
+INSERT INTO projections.organization_counters (organization_id, clinics_total, updated_at)
+VALUES (?, 1, ?)
+ON CONFLICT (organization_id) DO UPDATE
+SET clinics_total = projections.organization_counters.clinics_total + 1,
+    updated_at    = EXCLUDED.updated_at`,
+			orgID, now).Error; err != nil {
+			return oops.In("projector.orgstructure.clinic").
+				Code(ErrCodeClinicProjectionFailed).
+				With("organization_id", orgID).
+				Wrap(err)
+		}
+		return nil
+	})
 }
 
 // ApplyClinicDetailsChanged rewrites name+description. No-op when the

@@ -6,6 +6,7 @@ import (
 
 	"github.com/guregu/null/v6"
 	"github.com/samber/oops"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
 	organizationv1 "github.com/medincident/medincident-query-service/gen/medincident/event/organization/v1"
@@ -44,17 +45,28 @@ func (p *Projector) ApplyOrganizationCreated(
 		CreatedAt: occurredAt.UTC(),
 		UpdatedAt: occurredAt.UTC(),
 	}
+	now := occurredAt.UTC()
 
-	res := p.db.WithContext(ctx).
-		Clauses(clause.OnConflict{DoNothing: true}).
-		Create(&row)
-	if res.Error != nil {
-		return oops.In("projector.orgstructure.organization").
-			Code(ErrCodeOrganizationProjectionFailed).
-			With("organization_id", id).
-			Wrap(res.Error)
-	}
-	return nil
+	return p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error; err != nil {
+			return oops.In("projector.orgstructure.organization").
+				Code(ErrCodeOrganizationProjectionFailed).
+				With("organization_id", id).
+				Wrap(err)
+		}
+		if err := tx.Exec(`
+INSERT INTO projections.organization_counters
+    (organization_id, employees_total, clinics_total, departments_total, updated_at)
+VALUES (?, 0, 0, 0, ?)
+ON CONFLICT (organization_id) DO NOTHING`,
+			id, now).Error; err != nil {
+			return oops.In("projector.orgstructure.organization").
+				Code(ErrCodeOrganizationProjectionFailed).
+				With("organization_id", id).
+				Wrap(err)
+		}
+		return nil
+	})
 }
 
 // ApplyOrganizationDetailsChanged rewrites name+description on an
