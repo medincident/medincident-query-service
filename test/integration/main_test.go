@@ -24,6 +24,7 @@ import (
 	employeeproj "github.com/medincident/medincident-query-service/internal/projector/employee"
 	identityproj "github.com/medincident/medincident-query-service/internal/projector/identity"
 	orgproj "github.com/medincident/medincident-query-service/internal/projector/orgstructure"
+	directoryread "github.com/medincident/medincident-query-service/internal/reader/directory"
 	identityread "github.com/medincident/medincident-query-service/internal/reader/identity"
 	orgread "github.com/medincident/medincident-query-service/internal/reader/orgstructure"
 	statsread "github.com/medincident/medincident-query-service/internal/reader/stats"
@@ -46,6 +47,8 @@ var (
 	sessionReader *identityread.SessionReader
 
 	statsReader *statsread.Reader
+
+	directoryReader *directoryread.EmployeeReader
 )
 
 func TestMain(m *testing.M) {
@@ -151,6 +154,7 @@ func TestMain(m *testing.M) {
 	userReader = identityread.NewUserReader(testDB, &testLogger)
 	sessionReader = identityread.NewSessionReader(testDB, &testLogger)
 	statsReader = statsread.NewReader(testDB, &testLogger)
+	directoryReader = directoryread.NewEmployeeReader(testDB, &testLogger)
 
 	os.Exit(m.Run())
 }

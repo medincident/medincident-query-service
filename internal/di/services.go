@@ -8,6 +8,7 @@ import (
 	employeeproj "github.com/medincident/medincident-query-service/internal/projector/employee"
 	identityproj "github.com/medincident/medincident-query-service/internal/projector/identity"
 	orgproj "github.com/medincident/medincident-query-service/internal/projector/orgstructure"
+	directoryread "github.com/medincident/medincident-query-service/internal/reader/directory"
 	identityread "github.com/medincident/medincident-query-service/internal/reader/identity"
 	orgread "github.com/medincident/medincident-query-service/internal/reader/orgstructure"
 	statsread "github.com/medincident/medincident-query-service/internal/reader/stats"
@@ -119,4 +120,16 @@ func provideStatsReader(injector do.Injector) (*statsread.Reader, error) {
 		return nil, err
 	}
 	return statsread.NewReader(db, logger), nil
+}
+
+func provideEmployeeDirectoryReader(injector do.Injector) (*directoryread.EmployeeReader, error) {
+	db, err := do.Invoke[*gorm.DB](injector)
+	if err != nil {
+		return nil, err
+	}
+	logger, err := do.Invoke[*zerolog.Logger](injector)
+	if err != nil {
+		return nil, err
+	}
+	return directoryread.NewEmployeeReader(db, logger), nil
 }
