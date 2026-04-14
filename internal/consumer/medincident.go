@@ -130,6 +130,16 @@ func (h *Handler) dispatchEmployeeEvent(
 		return h.employee.ApplyEmployeeDepartmentChanged(ctx, aggregateID, occurredAt, seq, ev)
 	case *employeev1.EmployeeTerminated:
 		return h.employee.ApplyEmployeeTerminated(ctx, aggregateID, occurredAt, seq, ev)
+	case *employeev1.VacationScheduled:
+		return h.employee.ApplyVacationScheduled(ctx, aggregateID, occurredAt, seq, ev)
+	case *employeev1.VacationStarted:
+		return h.employee.ApplyVacationStarted(ctx, aggregateID, occurredAt, seq, ev)
+	case *employeev1.VacationEndDateChanged:
+		return h.employee.ApplyVacationEndDateChanged(ctx, aggregateID, occurredAt, seq, ev)
+	case *employeev1.VacationEnded:
+		return h.employee.ApplyVacationEnded(ctx, aggregateID, occurredAt, seq, ev)
+	case *employeev1.VacationCancelled:
+		return h.employee.ApplyVacationCancelled(ctx, aggregateID, occurredAt, seq, ev)
 	default:
 		h.logger.Warn().
 			Str("aggregate_type", AggregateTypeEmployee).
