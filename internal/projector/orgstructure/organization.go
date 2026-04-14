@@ -85,26 +85,37 @@ func (p *Projector) ApplyOrganizationDetailsChanged(
 	if err != nil {
 		return err
 	}
-	res := p.db.WithContext(ctx).
-		Model(&model.Organization{}).
-		Where("id = ?", id).
-		Updates(map[string]any{
-			"name":        event.GetName(),
-			"description": nullStringFromProto(event.Description),
-			"updated_at":  occurredAt.UTC(),
-		})
-	if res.Error != nil {
-		return oops.In("projector.orgstructure.organization").
-			Code(ErrCodeOrganizationProjectionFailed).
-			With("organization_id", id).
-			Wrap(res.Error)
-	}
-	if res.RowsAffected == 0 {
-		p.logger.Debug().
-			Str("organization_id", id.String()).
-			Msg("organization details_changed before created; skipped")
-	}
-	return nil
+	return p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		res := tx.Model(&model.Organization{}).
+			Where("id = ?", id).
+			Updates(map[string]any{
+				"name":        event.GetName(),
+				"description": nullStringFromProto(event.Description),
+				"updated_at":  occurredAt.UTC(),
+			})
+		if res.Error != nil {
+			return oops.In("projector.orgstructure.organization").
+				Code(ErrCodeOrganizationProjectionFailed).
+				With("organization_id", id).
+				Wrap(res.Error)
+		}
+		if res.RowsAffected == 0 {
+			p.logger.Debug().
+				Str("organization_id", id.String()).
+				Msg("organization details_changed before created; skipped")
+		}
+		if err := tx.Exec(`
+UPDATE projections.employee_cards
+   SET organization_name = ?, updated_at = now()
+ WHERE organization_id = ?`,
+			event.GetName(), id).Error; err != nil {
+			return oops.In("projector.orgstructure.organization").
+				Code(ErrCodeOrganizationProjectionFailed).
+				With("organization_id", id).
+				Wrap(err)
+		}
+		return nil
+	})
 }
 
 // ApplyOrganizationLegalAddressChanged rewrites the legal_address_*
@@ -121,27 +132,28 @@ func (p *Projector) ApplyOrganizationLegalAddressChanged(
 		return err
 	}
 	point := pointFromOrgProto(event.GetLegalAddress().GetPoint())
-	res := p.db.WithContext(ctx).
-		Model(&model.Organization{}).
-		Where("id = ?", id).
-		Updates(map[string]any{
-			"legal_address_text":      event.GetLegalAddress().GetText(),
-			"legal_address_longitude": point.Longitude,
-			"legal_address_latitude":  point.Latitude,
-			"updated_at":              occurredAt.UTC(),
-		})
-	if res.Error != nil {
-		return oops.In("projector.orgstructure.organization").
-			Code(ErrCodeOrganizationProjectionFailed).
-			With("organization_id", id).
-			Wrap(res.Error)
-	}
-	if res.RowsAffected == 0 {
-		p.logger.Debug().
-			Str("organization_id", id.String()).
-			Msg("organization legal_address_changed before created; skipped")
-	}
-	return nil
+	return p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		res := tx.Model(&model.Organization{}).
+			Where("id = ?", id).
+			Updates(map[string]any{
+				"legal_address_text":      event.GetLegalAddress().GetText(),
+				"legal_address_longitude": point.Longitude,
+				"legal_address_latitude":  point.Latitude,
+				"updated_at":              occurredAt.UTC(),
+			})
+		if res.Error != nil {
+			return oops.In("projector.orgstructure.organization").
+				Code(ErrCodeOrganizationProjectionFailed).
+				With("organization_id", id).
+				Wrap(res.Error)
+		}
+		if res.RowsAffected == 0 {
+			p.logger.Debug().
+				Str("organization_id", id.String()).
+				Msg("organization legal_address_changed before created; skipped")
+		}
+		return nil
+	})
 }
 
 // pointFromOrgProto converts an organizationv1.Point to the nullable

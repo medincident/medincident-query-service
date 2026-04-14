@@ -115,3 +115,55 @@ func TestClinicCreated_IncrementsOrgCounter(t *testing.T) {
 	require.NoError(t, testDB.Where("organization_id = ?", orgID).First(&oc).Error)
 	require.Equal(t, 1, oc.ClinicsTotal)
 }
+
+// TestEmployeeCard_OrgRenameBackfills asserts that renaming an
+// organization propagates the new name onto the denormalised
+// employee_cards.organization_name column.
+func TestEmployeeCard_OrgRenameBackfills(t *testing.T) {
+	ctx := context.Background()
+	resetDB(t)
+
+	orgID := uuid.New()
+	clinicID := uuid.New()
+	deptID := uuid.New()
+	empID := uuid.New()
+
+	require.NoError(t, handler.HandleMedincident(ctx,
+		newTestMsg(t, "medincident.event.organization.v1.created",
+			marshalMedincidentEnvelope(t, "organization", orgID.String(), time.Now().UTC(),
+				&organizationv1.OrganizationCreated{
+					Name:         "old-name",
+					LegalAddress: &organizationv1.Address{Text: "a"},
+				}),
+			900)))
+	require.NoError(t, handler.HandleMedincident(ctx,
+		newTestMsg(t, "medincident.event.clinic.v1.created",
+			marshalMedincidentEnvelope(t, "clinic", clinicID.String(), time.Now().UTC(),
+				&clinicv1.ClinicCreated{
+					OrganizationId:  orgID.String(),
+					Name:            "c",
+					PhysicalAddress: &clinicv1.Address{Text: "addr"},
+				}),
+			901)))
+	require.NoError(t, handler.HandleMedincident(ctx,
+		newTestMsg(t, "medincident.event.department.v1.created",
+			marshalMedincidentEnvelope(t, "department", deptID.String(), time.Now().UTC(),
+				&departmentv1.DepartmentCreated{ClinicId: clinicID.String(), Name: "d"}),
+			902)))
+	require.NoError(t, handler.HandleMedincident(ctx,
+		newTestMsg(t, "medincident.event.employee.v1.hired",
+			marshalMedincidentEnvelope(t, employeeAggregate, empID.String(), time.Now().UTC(),
+				buildEmployeeHired(orgID, deptID, "u1", "nurse")),
+			903)))
+
+	// Rename org.
+	require.NoError(t, handler.HandleMedincident(ctx,
+		newTestMsg(t, "medincident.event.organization.v1.details_changed",
+			marshalMedincidentEnvelope(t, "organization", orgID.String(), time.Now().UTC(),
+				&organizationv1.OrganizationDetailsChanged{Name: "new-name"}),
+			904)))
+
+	var card model.EmployeeCard
+	require.NoError(t, testDB.Where("employee_id = ?", empID).First(&card).Error)
+	require.Equal(t, "new-name", card.OrganizationName.String)
+}

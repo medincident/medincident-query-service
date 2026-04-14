@@ -98,26 +98,37 @@ func (p *Projector) ApplyClinicDetailsChanged(
 	if err != nil {
 		return err
 	}
-	res := p.db.WithContext(ctx).
-		Model(&model.Clinic{}).
-		Where("id = ?", id).
-		Updates(map[string]any{
-			"name":        event.GetName(),
-			"description": nullStringFromProto(event.Description),
-			"updated_at":  occurredAt.UTC(),
-		})
-	if res.Error != nil {
-		return oops.In("projector.orgstructure.clinic").
-			Code(ErrCodeClinicProjectionFailed).
-			With("clinic_id", id).
-			Wrap(res.Error)
-	}
-	if res.RowsAffected == 0 {
-		p.logger.Debug().
-			Str("clinic_id", id.String()).
-			Msg("clinic details_changed before created; skipped")
-	}
-	return nil
+	return p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		res := tx.Model(&model.Clinic{}).
+			Where("id = ?", id).
+			Updates(map[string]any{
+				"name":        event.GetName(),
+				"description": nullStringFromProto(event.Description),
+				"updated_at":  occurredAt.UTC(),
+			})
+		if res.Error != nil {
+			return oops.In("projector.orgstructure.clinic").
+				Code(ErrCodeClinicProjectionFailed).
+				With("clinic_id", id).
+				Wrap(res.Error)
+		}
+		if res.RowsAffected == 0 {
+			p.logger.Debug().
+				Str("clinic_id", id.String()).
+				Msg("clinic details_changed before created; skipped")
+		}
+		if err := tx.Exec(`
+UPDATE projections.employee_cards
+   SET clinic_name = ?, updated_at = now()
+ WHERE clinic_id = ?`,
+			event.GetName(), id).Error; err != nil {
+			return oops.In("projector.orgstructure.clinic").
+				Code(ErrCodeClinicProjectionFailed).
+				With("clinic_id", id).
+				Wrap(err)
+		}
+		return nil
+	})
 }
 
 // ApplyClinicPhysicalAddressChanged rewrites the physical_address_*
@@ -133,27 +144,28 @@ func (p *Projector) ApplyClinicPhysicalAddressChanged(
 		return err
 	}
 	point := pointFromClinicProto(event.GetPhysicalAddress().GetPoint())
-	res := p.db.WithContext(ctx).
-		Model(&model.Clinic{}).
-		Where("id = ?", id).
-		Updates(map[string]any{
-			"physical_address_text":      event.GetPhysicalAddress().GetText(),
-			"physical_address_longitude": point.Longitude,
-			"physical_address_latitude":  point.Latitude,
-			"updated_at":                 occurredAt.UTC(),
-		})
-	if res.Error != nil {
-		return oops.In("projector.orgstructure.clinic").
-			Code(ErrCodeClinicProjectionFailed).
-			With("clinic_id", id).
-			Wrap(res.Error)
-	}
-	if res.RowsAffected == 0 {
-		p.logger.Debug().
-			Str("clinic_id", id.String()).
-			Msg("clinic physical_address_changed before created; skipped")
-	}
-	return nil
+	return p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		res := tx.Model(&model.Clinic{}).
+			Where("id = ?", id).
+			Updates(map[string]any{
+				"physical_address_text":      event.GetPhysicalAddress().GetText(),
+				"physical_address_longitude": point.Longitude,
+				"physical_address_latitude":  point.Latitude,
+				"updated_at":                 occurredAt.UTC(),
+			})
+		if res.Error != nil {
+			return oops.In("projector.orgstructure.clinic").
+				Code(ErrCodeClinicProjectionFailed).
+				With("clinic_id", id).
+				Wrap(res.Error)
+		}
+		if res.RowsAffected == 0 {
+			p.logger.Debug().
+				Str("clinic_id", id.String()).
+				Msg("clinic physical_address_changed before created; skipped")
+		}
+		return nil
+	})
 }
 
 // pointFromClinicProto converts a clinicv1.Point to the nullable
