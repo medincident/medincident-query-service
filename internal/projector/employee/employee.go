@@ -86,6 +86,47 @@ func (p *Projector) ApplyEmployeeHired(
 	})
 }
 
+// ApplyEmployeePositionChanged rewrites the employee's position
+// column, guarded by event_sequence. No counter delta.
+func (p *Projector) ApplyEmployeePositionChanged(
+	ctx context.Context,
+	aggregateID string,
+	occurredAt time.Time,
+	seq uint64,
+	ev *employeev1.EmployeePositionChanged,
+) error {
+	empID, err := uuid.Parse(aggregateID)
+	if err != nil {
+		return oops.In("projector.employee.employee").
+			Code(ErrCodeEmployeeAggregateIDInvalid).
+			With("aggregate_id", aggregateID).
+			Wrap(err)
+	}
+	return p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		res := tx.Model(&model.Employee{}).
+			Where("id = ? AND event_sequence < ?", empID, int64(seq)). //nolint:gosec // JetStream stream sequence fits in int64
+			Updates(map[string]any{
+				"position":       nullStringFromProtoPtr(ev.Position),
+				"event_sequence": int64(seq), //nolint:gosec // JetStream stream sequence fits in int64
+				"updated_at":     occurredAt.UTC(),
+			})
+		if res.Error != nil {
+			return oops.In("projector.employee.employee").
+				Code(ErrCodeEmployeeProjectionFailed).
+				With("employee_id", empID).
+				Wrap(res.Error)
+		}
+		if res.RowsAffected == 0 {
+			p.logger.Debug().
+				Str("employee_id", empID.String()).
+				Uint64("event_sequence", seq).
+				Msg("position_changed guard blocked (redelivery or row missing)")
+			return nil
+		}
+		return cardUpdatePosition(ctx, tx, empID, ev.Position, occurredAt.UTC())
+	})
+}
+
 // lookupClinicID queries the existing orgstructure projection for the
 // clinic of the given department. Returns nil when the department row
 // has not been projected yet (out-of-order event) or the column is

@@ -124,6 +124,8 @@ func (h *Handler) dispatchEmployeeEvent(
 	switch ev := msg.(type) {
 	case *employeev1.EmployeeHired:
 		return h.employee.ApplyEmployeeHired(ctx, aggregateID, occurredAt, seq, ev)
+	case *employeev1.EmployeePositionChanged:
+		return h.employee.ApplyEmployeePositionChanged(ctx, aggregateID, occurredAt, seq, ev)
 	default:
 		h.logger.Warn().
 			Str("aggregate_type", AggregateTypeEmployee).

@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	employeev1 "github.com/medincident/medincident-query-service/gen/medincident/event/employee/v1"
 	"github.com/medincident/medincident-query-service/internal/model"
 )
 
@@ -71,4 +72,32 @@ func TestEmployeeHired_RedeliveryIsIdempotent(t *testing.T) {
 	var oc model.OrganizationCounters
 	require.NoError(t, testDB.Where("organization_id = ?", orgID).First(&oc).Error)
 	require.Equal(t, 1, oc.EmployeesTotal, "redelivery must not double-count")
+}
+
+func TestEmployeePositionChanged_UpdatesPosition(t *testing.T) {
+	ctx := context.Background()
+	resetDB(t)
+
+	orgID := uuid.New()
+	deptID := uuid.New()
+	empID := uuid.New()
+
+	hire := marshalMedincidentEnvelope(t, employeeAggregate, empID.String(), time.Now().UTC(),
+		buildEmployeeHired(orgID, deptID, "u1", "nurse"))
+	require.NoError(t, handler.HandleMedincident(ctx,
+		newTestMsg(t, "medincident.event.employee.v1.hired", hire, 10)))
+
+	change := marshalMedincidentEnvelope(t, employeeAggregate, empID.String(), time.Now().UTC(),
+		&employeev1.EmployeePositionChanged{Position: optionalStringPtr("senior nurse")})
+	require.NoError(t, handler.HandleMedincident(ctx,
+		newTestMsg(t, "medincident.event.employee.v1.position_changed", change, 11)))
+
+	var got model.Employee
+	require.NoError(t, testDB.Where("id = ?", empID).First(&got).Error)
+	require.Equal(t, "senior nurse", got.Position.String)
+	require.Equal(t, int64(11), got.EventSequence)
+
+	var card model.EmployeeCard
+	require.NoError(t, testDB.Where("employee_id = ?", empID).First(&card).Error)
+	require.Equal(t, "senior nurse", card.Position.String)
 }
