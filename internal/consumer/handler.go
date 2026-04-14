@@ -10,6 +10,7 @@ package consumer
 import (
 	"context"
 
+	"github.com/nats-io/nats.go/jetstream"
 	"github.com/rs/zerolog"
 	"github.com/samber/oops"
 	"google.golang.org/protobuf/proto"
@@ -47,22 +48,26 @@ func NewHandler(
 }
 
 // HandleMedincident decodes a medincident.event.v1.Envelope wire
-// payload and dispatches it to the orgstructure projector.
-func (h *Handler) HandleMedincident(ctx context.Context, wire []byte) error {
+// payload and dispatches it to the orgstructure projector. The
+// Medincident-Seq NATS header, if present, is parsed and threaded
+// through dispatch so handlers can apply per-aggregate idempotency
+// guards.
+func (h *Handler) HandleMedincident(ctx context.Context, msg jetstream.Msg) error {
 	env := new(medincidentv1.Envelope)
-	if err := proto.Unmarshal(wire, env); err != nil {
+	if err := proto.Unmarshal(msg.Data(), env); err != nil {
 		return oops.In("consumer.medincident").
 			Code(ErrCodeEnvelopeUnmarshalFailed).
 			Wrap(err)
 	}
-	return h.dispatchMedincident(ctx, env)
+	seq, _ := ParseMedincidentSeq(msg.Headers())
+	return h.dispatchMedincident(ctx, env, seq)
 }
 
 // HandleZitadel decodes a zitadel.events.v1.Envelope wire payload and
 // dispatches it to the identity projector.
-func (h *Handler) HandleZitadel(ctx context.Context, wire []byte) error {
+func (h *Handler) HandleZitadel(ctx context.Context, msg jetstream.Msg) error {
 	env := new(zitadelv1.Envelope)
-	if err := proto.Unmarshal(wire, env); err != nil {
+	if err := proto.Unmarshal(msg.Data(), env); err != nil {
 		return oops.In("consumer.zitadel").
 			Code(ErrCodeEnvelopeUnmarshalFailed).
 			Wrap(err)

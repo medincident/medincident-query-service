@@ -21,7 +21,11 @@ const (
 	AggregateTypeDepartment   = "department"
 )
 
-func (h *Handler) dispatchMedincident(ctx context.Context, env *medincidentv1.Envelope) error {
+func (h *Handler) dispatchMedincident(
+	ctx context.Context,
+	env *medincidentv1.Envelope,
+	seq uint64,
+) error {
 	occurredAt := envelopeOccurredAt(env.GetOccurredAt())
 	payload := env.GetPayload()
 	if payload == nil {
@@ -43,11 +47,11 @@ func (h *Handler) dispatchMedincident(ctx context.Context, env *medincidentv1.En
 
 	switch env.GetAggregateType() {
 	case AggregateTypeOrganization:
-		return h.dispatchOrganizationEvent(ctx, env.GetAggregateId(), occurredAt, msg)
+		return h.dispatchOrganizationEvent(ctx, env.GetAggregateId(), occurredAt, msg, seq)
 	case AggregateTypeClinic:
-		return h.dispatchClinicEvent(ctx, env.GetAggregateId(), occurredAt, msg)
+		return h.dispatchClinicEvent(ctx, env.GetAggregateId(), occurredAt, msg, seq)
 	case AggregateTypeDepartment:
-		return h.dispatchDepartmentEvent(ctx, env.GetAggregateId(), occurredAt, msg)
+		return h.dispatchDepartmentEvent(ctx, env.GetAggregateId(), occurredAt, msg, seq)
 	default:
 		h.logger.Warn().
 			Str("aggregate_type", env.GetAggregateType()).
@@ -63,7 +67,9 @@ func (h *Handler) dispatchOrganizationEvent(
 	aggregateID string,
 	occurredAt time.Time,
 	msg any,
+	seq uint64,
 ) error {
+	_ = seq
 	switch ev := msg.(type) {
 	case *organizationv1.OrganizationCreated:
 		return h.org.ApplyOrganizationCreated(ctx, aggregateID, occurredAt, ev)
@@ -85,7 +91,9 @@ func (h *Handler) dispatchClinicEvent(
 	aggregateID string,
 	occurredAt time.Time,
 	msg any,
+	seq uint64,
 ) error {
+	_ = seq
 	switch ev := msg.(type) {
 	case *clinicv1.ClinicCreated:
 		return h.org.ApplyClinicCreated(ctx, aggregateID, occurredAt, ev)
@@ -107,7 +115,9 @@ func (h *Handler) dispatchDepartmentEvent(
 	aggregateID string,
 	occurredAt time.Time,
 	msg any,
+	seq uint64,
 ) error {
+	_ = seq
 	switch ev := msg.(type) {
 	case *departmentv1.DepartmentCreated:
 		return h.org.ApplyDepartmentCreated(ctx, aggregateID, occurredAt, ev)

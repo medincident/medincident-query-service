@@ -32,7 +32,7 @@ const (
 // dispatchFn is the shared signature for HandleMedincident /
 // HandleZitadel. Taking it as a parameter lets us build one generic
 // stream worker instead of duplicating the runtime loop per stream.
-type dispatchFn func(ctx context.Context, wire []byte) error
+type dispatchFn func(ctx context.Context, msg jetstream.Msg) error
 
 // Runtime owns the lifecycle of every JetStream consumer this service
 // subscribes to. Start spins up one worker per stream; Shutdown stops
@@ -255,7 +255,7 @@ func (w *worker) handleMsg(msg jetstream.Msg) {
 	ctx, cancel := context.WithCancel(w.ctx)
 	defer cancel()
 
-	err := w.spec.dispatch(ctx, msg.Data())
+	err := w.spec.dispatch(ctx, msg)
 	if err == nil {
 		if ackErr := msg.Ack(); ackErr != nil {
 			w.logger.Warn().Err(ackErr).Str("stream", w.spec.streamName).Msg("ack failed")

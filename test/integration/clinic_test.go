@@ -29,7 +29,7 @@ func publishClinicCreated(t *testing.T, ctx context.Context, clinicID, orgID uui
 			},
 		},
 	)
-	require.NoError(t, handler.HandleMedincident(ctx, wire))
+	require.NoError(t, handler.HandleMedincident(ctx, newTestMsg(t, "medincident.event.clinic.test", wire, 0)))
 }
 
 func TestClinic_Created_then_Read(t *testing.T) {
@@ -57,15 +57,18 @@ func TestClinic_DetailsAndAddress_Changed(t *testing.T) {
 	publishClinicCreated(t, ctx, clinicID, orgID, "Клиника А")
 
 	desc := "обновлённое описание клиники"
-	require.NoError(t, handler.HandleMedincident(ctx,
+	require.NoError(t, handler.HandleMedincident(ctx, newTestMsg(t,
+		"medincident.event.clinic.test",
 		marshalMedincidentEnvelope(t,
 			"clinic", clinicID.String(),
 			time.Now().UTC().Add(time.Second),
 			&clinicv1.ClinicDetailsChanged{Name: "Клиника Б", Description: &desc},
 		),
-	))
+		0,
+	)))
 
-	require.NoError(t, handler.HandleMedincident(ctx,
+	require.NoError(t, handler.HandleMedincident(ctx, newTestMsg(t,
+		"medincident.event.clinic.test",
 		marshalMedincidentEnvelope(t,
 			"clinic", clinicID.String(),
 			time.Now().UTC().Add(2*time.Second),
@@ -75,7 +78,8 @@ func TestClinic_DetailsAndAddress_Changed(t *testing.T) {
 				},
 			},
 		),
-	))
+		0,
+	)))
 
 	row, err := clinReader.Get(ctx, clinicID)
 	require.NoError(t, err)

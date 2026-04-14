@@ -35,7 +35,7 @@ func TestUser_Added_then_Read(t *testing.T) {
 			Gender:            usersv1.Gender_GENDER_MALE,
 		},
 	)
-	require.NoError(t, handler.HandleZitadel(ctx, wire))
+	require.NoError(t, handler.HandleZitadel(ctx, newTestMsg(t, "zitadel.users.v1.test", wire, 0)))
 
 	row, err := userReader.Get(ctx, userID)
 	require.NoError(t, err)
@@ -54,7 +54,8 @@ func TestUser_ProfileChanged_FieldMaskPartialUpdate(t *testing.T) {
 	ctx := context.Background()
 	userID := "zitadel-user-profile"
 
-	require.NoError(t, handler.HandleZitadel(ctx,
+	require.NoError(t, handler.HandleZitadel(ctx, newTestMsg(t,
+		"zitadel.users.v1.test",
 		marshalZitadelEnvelope(t,
 			"user.human.added", "user", userID,
 			time.Now().UTC(),
@@ -68,11 +69,13 @@ func TestUser_ProfileChanged_FieldMaskPartialUpdate(t *testing.T) {
 				Gender:            usersv1.Gender_GENDER_FEMALE,
 			},
 		),
-	))
+		0,
+	)))
 
 	// Only first_name and last_name are in the mask; display_name and
 	// preferred_language must remain untouched.
-	require.NoError(t, handler.HandleZitadel(ctx,
+	require.NoError(t, handler.HandleZitadel(ctx, newTestMsg(t,
+		"zitadel.users.v1.test",
 		marshalZitadelEnvelope(t,
 			"user.human.profile.changed", "user", userID,
 			time.Now().UTC().Add(time.Second),
@@ -86,7 +89,8 @@ func TestUser_ProfileChanged_FieldMaskPartialUpdate(t *testing.T) {
 				},
 			},
 		),
-	))
+		0,
+	)))
 
 	row, err := userReader.Get(ctx, userID)
 	require.NoError(t, err)
@@ -101,7 +105,8 @@ func TestUser_EmailChangedAndVerified(t *testing.T) {
 	ctx := context.Background()
 	userID := "zitadel-user-email"
 
-	require.NoError(t, handler.HandleZitadel(ctx,
+	require.NoError(t, handler.HandleZitadel(ctx, newTestMsg(t,
+		"zitadel.users.v1.test",
 		marshalZitadelEnvelope(t,
 			"user.human.added", "user", userID,
 			time.Now().UTC(),
@@ -113,15 +118,18 @@ func TestUser_EmailChangedAndVerified(t *testing.T) {
 				Gender:    usersv1.Gender_GENDER_MALE,
 			},
 		),
-	))
+		0,
+	)))
 
-	require.NoError(t, handler.HandleZitadel(ctx,
+	require.NoError(t, handler.HandleZitadel(ctx, newTestMsg(t,
+		"zitadel.users.v1.test",
 		marshalZitadelEnvelope(t,
 			"user.human.email.changed", "user", userID,
 			time.Now().UTC().Add(time.Second),
 			&usersv1.UserHumanEmailChanged{Email: "bob@new.example"},
 		),
-	))
+		0,
+	)))
 
 	row, err := userReader.Get(ctx, userID)
 	require.NoError(t, err)
@@ -129,13 +137,15 @@ func TestUser_EmailChangedAndVerified(t *testing.T) {
 	assert.False(t, row.EmailVerified, "email verification must reset when address changes")
 
 	// Marker event: empty payload.
-	require.NoError(t, handler.HandleZitadel(ctx,
+	require.NoError(t, handler.HandleZitadel(ctx, newTestMsg(t,
+		"zitadel.users.v1.test",
 		marshalZitadelEnvelope(t,
 			"user.human.email.verified", "user", userID,
 			time.Now().UTC().Add(2*time.Second),
 			nil,
 		),
-	))
+		0,
+	)))
 
 	row, err = userReader.Get(ctx, userID)
 	require.NoError(t, err)
@@ -147,7 +157,8 @@ func TestUser_GetByEmail(t *testing.T) {
 	ctx := context.Background()
 	userID := "zitadel-user-byemail"
 
-	require.NoError(t, handler.HandleZitadel(ctx,
+	require.NoError(t, handler.HandleZitadel(ctx, newTestMsg(t,
+		"zitadel.users.v1.test",
 		marshalZitadelEnvelope(t,
 			"user.human.added", "user", userID,
 			time.Now().UTC(),
@@ -158,7 +169,8 @@ func TestUser_GetByEmail(t *testing.T) {
 				Email:     "carol@example.com",
 			},
 		),
-	))
+		0,
+	)))
 
 	row, err := userReader.GetByEmail(ctx, "carol@example.com")
 	require.NoError(t, err)
@@ -180,7 +192,8 @@ func TestUser_List(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		userID := "zitadel-user-list-" + time.Now().UTC().Format("150405.000000000")
 		time.Sleep(1 * time.Millisecond)
-		require.NoError(t, handler.HandleZitadel(ctx,
+		require.NoError(t, handler.HandleZitadel(ctx, newTestMsg(t,
+			"zitadel.users.v1.test",
 			marshalZitadelEnvelope(t,
 				"user.human.added", "user", userID,
 				time.Now().UTC().Add(time.Duration(i)*time.Minute),
@@ -191,7 +204,8 @@ func TestUser_List(t *testing.T) {
 					Email:     userID + "@example.com",
 				},
 			),
-		))
+			0,
+		)))
 	}
 
 	rows, err := userReader.List(ctx, identityread.ListQuery{Limit: 10})

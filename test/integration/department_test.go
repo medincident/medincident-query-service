@@ -25,7 +25,7 @@ func publishDepartmentCreated(t *testing.T, ctx context.Context, deptID, clinicI
 			Name:     name,
 		},
 	)
-	require.NoError(t, handler.HandleMedincident(ctx, wire))
+	require.NoError(t, handler.HandleMedincident(ctx, newTestMsg(t, "medincident.event.department.test", wire, 0)))
 }
 
 func TestDepartment_Created_then_Read(t *testing.T) {
@@ -60,7 +60,7 @@ func TestDepartment_DetailsChanged(t *testing.T) {
 			Description: &desc,
 		},
 	)
-	require.NoError(t, handler.HandleMedincident(ctx, wire))
+	require.NoError(t, handler.HandleMedincident(ctx, newTestMsg(t, "medincident.event.department.test", wire, 0)))
 
 	row, err := deptReader.Get(ctx, deptID)
 	require.NoError(t, err)

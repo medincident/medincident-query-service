@@ -38,7 +38,7 @@ func TestSession_Added_then_Read(t *testing.T) {
 			},
 		},
 	)
-	require.NoError(t, handler.HandleZitadel(ctx, wire))
+	require.NoError(t, handler.HandleZitadel(ctx, newTestMsg(t, "zitadel.sessions.v1.test", wire, 0)))
 
 	row, err := sessionReader.Get(ctx, sessionID)
 	require.NoError(t, err)
@@ -59,16 +59,19 @@ func TestSession_UserChecked_updatesUserLink(t *testing.T) {
 	ctx := context.Background()
 	sessionID := "zitadel-session-2"
 
-	require.NoError(t, handler.HandleZitadel(ctx,
+	require.NoError(t, handler.HandleZitadel(ctx, newTestMsg(t,
+		"zitadel.sessions.v1.test",
 		marshalZitadelEnvelope(t,
 			"session.added", "session", sessionID,
 			time.Now().UTC(),
 			&sessionsv1.SessionAdded{UserAgent: &sessionsv1.UserAgent{Ip: "127.0.0.1"}},
 		),
-	))
+		0,
+	)))
 
 	lang := "ru"
-	require.NoError(t, handler.HandleZitadel(ctx,
+	require.NoError(t, handler.HandleZitadel(ctx, newTestMsg(t,
+		"zitadel.sessions.v1.test",
 		marshalZitadelEnvelope(t,
 			"session.user.checked", "session", sessionID,
 			time.Now().UTC().Add(time.Second),
@@ -79,7 +82,8 @@ func TestSession_UserChecked_updatesUserLink(t *testing.T) {
 				CheckedAt:         timestamppb.Now(),
 			},
 		),
-	))
+		0,
+	)))
 
 	row, err := sessionReader.Get(ctx, sessionID)
 	require.NoError(t, err)
@@ -97,14 +101,17 @@ func TestSession_ListByUser(t *testing.T) {
 	for i := 0; i < 2; i++ {
 		sid := "zitadel-session-list-" + time.Now().UTC().Format("150405.000000000")
 		time.Sleep(1 * time.Millisecond)
-		require.NoError(t, handler.HandleZitadel(ctx,
+		require.NoError(t, handler.HandleZitadel(ctx, newTestMsg(t,
+			"zitadel.sessions.v1.test",
 			marshalZitadelEnvelope(t,
 				"session.added", "session", sid,
 				time.Now().UTC(),
 				&sessionsv1.SessionAdded{},
 			),
-		))
-		require.NoError(t, handler.HandleZitadel(ctx,
+			0,
+		)))
+		require.NoError(t, handler.HandleZitadel(ctx, newTestMsg(t,
+			"zitadel.sessions.v1.test",
 			marshalZitadelEnvelope(t,
 				"session.user.checked", "session", sid,
 				time.Now().UTC().Add(time.Second),
@@ -113,17 +120,20 @@ func TestSession_ListByUser(t *testing.T) {
 					UserResourceOwner: "medincident",
 				},
 			),
-		))
+			0,
+		)))
 	}
 
 	// Unattached session that should be filtered out.
-	require.NoError(t, handler.HandleZitadel(ctx,
+	require.NoError(t, handler.HandleZitadel(ctx, newTestMsg(t,
+		"zitadel.sessions.v1.test",
 		marshalZitadelEnvelope(t,
 			"session.added", "session", "orphan-session",
 			time.Now().UTC(),
 			&sessionsv1.SessionAdded{},
 		),
-	))
+		0,
+	)))
 
 	rows, err := sessionReader.ListByUser(ctx, "zuser-42", identityread.ListQuery{Limit: 10})
 	require.NoError(t, err)

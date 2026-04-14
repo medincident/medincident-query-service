@@ -53,7 +53,7 @@ func TestOrganization_Created_then_Read(t *testing.T) {
 			},
 		},
 	)
-	require.NoError(t, handler.HandleMedincident(ctx, wire))
+	require.NoError(t, handler.HandleMedincident(ctx, newTestMsg(t, "medincident.event.organization.test", wire, 0)))
 
 	row, err := orgReader.Get(ctx, id)
 	require.NoError(t, err)
@@ -84,7 +84,7 @@ func TestOrganization_DetailsChanged_RewritesNameAndDescription(t *testing.T) {
 			LegalAddress: &organizationv1.Address{Text: "Москва, ул. Ленина, д. 1"},
 		},
 	)
-	require.NoError(t, handler.HandleMedincident(ctx, createdWire))
+	require.NoError(t, handler.HandleMedincident(ctx, newTestMsg(t, "medincident.event.organization.test", createdWire, 0)))
 
 	changedWire := marshalMedincidentEnvelope(t,
 		"organization", id.String(),
@@ -94,7 +94,7 @@ func TestOrganization_DetailsChanged_RewritesNameAndDescription(t *testing.T) {
 			Description: &secondDesc,
 		},
 	)
-	require.NoError(t, handler.HandleMedincident(ctx, changedWire))
+	require.NoError(t, handler.HandleMedincident(ctx, newTestMsg(t, "medincident.event.organization.test", changedWire, 0)))
 
 	row, err := orgReader.Get(ctx, id)
 	require.NoError(t, err)
@@ -117,7 +117,7 @@ func TestOrganization_LegalAddressChanged_RewritesCoordinates(t *testing.T) {
 			LegalAddress: &organizationv1.Address{Text: "Старый адрес"},
 		},
 	)
-	require.NoError(t, handler.HandleMedincident(ctx, createdWire))
+	require.NoError(t, handler.HandleMedincident(ctx, newTestMsg(t, "medincident.event.organization.test", createdWire, 0)))
 
 	changedWire := marshalMedincidentEnvelope(t,
 		"organization", id.String(),
@@ -129,7 +129,7 @@ func TestOrganization_LegalAddressChanged_RewritesCoordinates(t *testing.T) {
 			},
 		},
 	)
-	require.NoError(t, handler.HandleMedincident(ctx, changedWire))
+	require.NoError(t, handler.HandleMedincident(ctx, newTestMsg(t, "medincident.event.organization.test", changedWire, 0)))
 
 	row, err := orgReader.Get(ctx, id)
 	require.NoError(t, err)
@@ -151,7 +151,7 @@ func TestOrganization_ChangeBeforeCreate_NoopThenCreateWins(t *testing.T) {
 		time.Now().UTC(),
 		&organizationv1.OrganizationDetailsChanged{Name: "Ignored"},
 	)
-	require.NoError(t, handler.HandleMedincident(ctx, changedWire))
+	require.NoError(t, handler.HandleMedincident(ctx, newTestMsg(t, "medincident.event.organization.test", changedWire, 0)))
 	// No row should exist yet — change is a no-op without a created row.
 	_, err := orgReader.Get(ctx, id)
 	require.Error(t, err)
@@ -166,7 +166,7 @@ func TestOrganization_ChangeBeforeCreate_NoopThenCreateWins(t *testing.T) {
 			LegalAddress: &organizationv1.Address{Text: "Адрес"},
 		},
 	)
-	require.NoError(t, handler.HandleMedincident(ctx, createdWire))
+	require.NoError(t, handler.HandleMedincident(ctx, newTestMsg(t, "medincident.event.organization.test", createdWire, 0)))
 	row, err := orgReader.Get(ctx, id)
 	require.NoError(t, err)
 	assert.Equal(t, "Настоящее имя", row.Name)
@@ -197,7 +197,7 @@ func TestOrganization_List_OrdersByCreatedAtDesc(t *testing.T) {
 				LegalAddress: &organizationv1.Address{Text: "addr"},
 			},
 		)
-		require.NoError(t, handler.HandleMedincident(ctx, wire))
+		require.NoError(t, handler.HandleMedincident(ctx, newTestMsg(t, "medincident.event.organization.test", wire, 0)))
 	}
 
 	rows, err := orgReader.List(ctx, orgread.ListQuery{Limit: 10})
