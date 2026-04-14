@@ -47,6 +47,7 @@ func NewContainer(cfg *config.Config) (do.Injector, error) {
 	do.Provide(injector, provideDepartmentReader)
 	do.Provide(injector, provideUserReader)
 	do.Provide(injector, provideSessionReader)
+	do.Provide(injector, provideStatsReader)
 
 	// Consumer runtime
 	do.Provide(injector, provideConsumerHandler)

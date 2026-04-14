@@ -10,6 +10,7 @@ import (
 	orgproj "github.com/medincident/medincident-query-service/internal/projector/orgstructure"
 	identityread "github.com/medincident/medincident-query-service/internal/reader/identity"
 	orgread "github.com/medincident/medincident-query-service/internal/reader/orgstructure"
+	statsread "github.com/medincident/medincident-query-service/internal/reader/stats"
 )
 
 func provideOrgStructureProjector(injector do.Injector) (*orgproj.Projector, error) {
@@ -106,4 +107,16 @@ func provideSessionReader(injector do.Injector) (*identityread.SessionReader, er
 		return nil, err
 	}
 	return identityread.NewSessionReader(db, logger), nil
+}
+
+func provideStatsReader(injector do.Injector) (*statsread.Reader, error) {
+	db, err := do.Invoke[*gorm.DB](injector)
+	if err != nil {
+		return nil, err
+	}
+	logger, err := do.Invoke[*zerolog.Logger](injector)
+	if err != nil {
+		return nil, err
+	}
+	return statsread.NewReader(db, logger), nil
 }

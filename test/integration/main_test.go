@@ -26,6 +26,7 @@ import (
 	orgproj "github.com/medincident/medincident-query-service/internal/projector/orgstructure"
 	identityread "github.com/medincident/medincident-query-service/internal/reader/identity"
 	orgread "github.com/medincident/medincident-query-service/internal/reader/orgstructure"
+	statsread "github.com/medincident/medincident-query-service/internal/reader/stats"
 )
 
 var (
@@ -43,6 +44,8 @@ var (
 
 	userReader    *identityread.UserReader
 	sessionReader *identityread.SessionReader
+
+	statsReader *statsread.Reader
 )
 
 func TestMain(m *testing.M) {
@@ -147,6 +150,7 @@ func TestMain(m *testing.M) {
 	deptReader = orgread.NewDepartmentReader(testDB, &testLogger)
 	userReader = identityread.NewUserReader(testDB, &testLogger)
 	sessionReader = identityread.NewSessionReader(testDB, &testLogger)
+	statsReader = statsread.NewReader(testDB, &testLogger)
 
 	os.Exit(m.Run())
 }
