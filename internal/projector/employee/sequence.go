@@ -13,5 +13,5 @@ func shouldApply(storedSequence int64, incoming uint64) bool {
 	if incoming == 0 {
 		return true
 	}
-	return incoming > uint64(storedSequence)
+	return incoming > uint64(storedSequence) //nolint:gosec // event_sequence is always a non-negative JetStream seq
 }
