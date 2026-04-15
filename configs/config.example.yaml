@@ -1,0 +1,45 @@
+# medincident-query-service — example configuration.
+#
+# ${VAR} and $VAR references are expanded from the process environment
+# before YAML parsing, so secrets (DSN, etc.) should be injected via env
+# rather than hard-coded.
+
+postgres:
+  # libpq-style DSN, normally injected via env: dsn: ${DATABASE_URL}
+  dsn: "postgres://postgres:postgres@localhost:5432/medincident?sslmode=disable"
+  pool:
+    max_open_conns: 20
+    max_idle_conns: 2
+    conn_max_lifetime: 30m
+    conn_max_idle_time: 5m
+
+nats:
+  url: "nats://localhost:4222"
+  # -1 = reconnect forever
+  max_reconnects: -1
+  reconnect_wait: 2s
+
+consumer:
+  # Name prefix used for durable JetStream consumers created by this
+  # service. The final consumer name is <name>-<stream>.
+  name: "medincident-query-service"
+  # Max number of messages fetched per Pull batch.
+  batch_size: 64
+  # Timeout applied to a single fetch call. Short values keep the
+  # consumer responsive to shutdown signals.
+  fetch_timeout: 2s
+  # How long to nak a message for after a transient processing error.
+  nak_delay: 5s
+  # Maximum delivery attempts before a message is terminated.
+  max_deliver: 10
+
+zerolog:
+  level: info
+  timestamp: true
+  time_format: "2006-01-02T15:04:05Z07:00"
+  outputs:
+    - type: console
+      target: stdout
+      pretty: true
+      time_format: "15:04:05"
+      parts_order: ["time", "level", "caller", "message"]
